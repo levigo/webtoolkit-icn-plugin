@@ -64,13 +64,20 @@ class PluginConfigTest {
     }
 
     @Test
-    void viewerUrlIsRequiredAndMustBeHttps() {
+    void viewerUrlIsRequiredAndMustBeHttpOrHttps() {
         Map<String, Object> map = tokenConfig();
         map.remove("viewerUrl");
         assertEquals("jadice web viewer URL not configured", PluginConfig.of(map).validate());
 
-        map.put("viewerUrl", "http://viewer.example.test/");
-        assertEquals("jadice web viewer URL must use https://", PluginConfig.of(map).validate());
+        map.put("viewerUrl", "ftp://viewer.example.test/");
+        assertEquals("jadice web viewer URL must start with http:// or https://", PluginConfig.of(map).validate());
+
+        map.put("viewerUrl", "viewer.example.test");
+        assertEquals("jadice web viewer URL must start with http:// or https://", PluginConfig.of(map).validate());
+
+        // http:// is valid for a viewer on the Content Navigator origin (CSP frame-src 'self')
+        map.put("viewerUrl", "http://icn.example.test:9081/jadice-web-viewer/");
+        assertNull(PluginConfig.of(map).validate());
 
         map.put("viewerUrl", "HTTPS://viewer.example.test/");
         assertNull(PluginConfig.of(map).validate());

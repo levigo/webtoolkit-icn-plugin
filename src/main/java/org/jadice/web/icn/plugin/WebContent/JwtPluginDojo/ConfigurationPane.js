@@ -61,8 +61,8 @@ define(["dojo/_base/declare", "dojo/dom-style", "dijit/_TemplatedMixin",
                 // Mirrors PluginConfig.validate() on the server.
                 validate: function () {
                     var viewerUrl = this.viewerUrl.get("value") || "";
-                    if (!/^https:\/\/.+/i.test(viewerUrl)) {
-                        console.warn("jadice web viewer URL must use https://: " + viewerUrl);
+                    if (!/^https?:\/\/.+/i.test(viewerUrl)) {
+                        console.warn("jadice web viewer URL must start with http:// or https://: " + viewerUrl);
                         return false;
                     }
                     if (this.p8AnnotationsEnabled.get("checked") === true) {

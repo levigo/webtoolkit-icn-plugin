@@ -11,8 +11,10 @@ import java.util.Map;
  * <li><b>P8 annotations disabled</b>: every document is downloaded from Content Navigator (needs its server URL)
  * and uploaded to the viewer ({@code upload://}); no annotations.</li>
  * </ul>
- * The viewer URL is always required and must be HTTPS: Content Navigator's Content Security Policy
- * ({@code frame-src 'self' https:}) blocks an HTTP viewer in the plugin's iframe.
+ * The viewer URL is always required and must be an absolute {@code http://} or {@code https://} URL. Content
+ * Navigator's Content Security Policy ({@code frame-src 'self' https:}) allows the viewer in the plugin's iframe
+ * only over HTTPS or on the same origin as Content Navigator, so an {@code http://} URL only works for a viewer
+ * deployed on the Content Navigator origin (same scheme, host and port).
  */
 final class PluginConfig {
 
@@ -56,8 +58,9 @@ final class PluginConfig {
         if (viewerUrl == null) {
             return "jadice web viewer URL not configured";
         }
-        if (!viewerUrl.toLowerCase().startsWith("https://")) {
-            return "jadice web viewer URL must use https://";
+        String lower = viewerUrl.toLowerCase();
+        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
+            return "jadice web viewer URL must start with http:// or https://";
         }
         if (p8AnnotationsEnabled) {
             if (tokenSecret == null || tokenSecret.length() < MIN_SECRET_LENGTH) {

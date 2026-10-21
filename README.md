@@ -25,20 +25,21 @@ toolkit 8.0).
 1. Make sure the plugin JAR file (`target/webtoolkit-icn-plugin-<version>.jar`, see Development) is accessible
    from the Content Navigator server
 2. Install the plugin via the admin-panel
-3. Configure the plugin (see below): the HTTPS "jadice web viewer URL" and either the token secret (P8 annotations)
+3. Configure the plugin (see below): the "jadice web viewer URL" and either the token secret (P8 annotations)
    or the Content Navigator server URL (display only).
 4. Create a view-mapping for the new plugin in the admin-panel
 5. Make sure the view-mapping is applied for the desired desktop
 
 ### jadice web viewer Installation
 
-Deploy jadice web viewer as a standalone application, for example with
-Spring Boot, and serve it over **HTTPS**. The "jadice web viewer URL" configured in the plugin is used by the browser, which embeds the viewer in an
-iframe, and, in display-only mode, by the Content Navigator server for the upload.
+Deploy jadice web viewer as a standalone application, for example with Spring Boot. The "jadice web viewer URL"
+configured in the plugin is used by the browser, which embeds the viewer in an iframe, and, in display-only mode,
+by the Content Navigator server for the upload.
 
-Content Navigator ships a Content Security Policy with `frame-src 'self' https:`. An HTTP viewer URL on another
-origin is therefore blocked by the browser; an HTTPS URL is allowed without changing the Content Navigator
-configuration. A reverse proxy or a deployment on the Content Navigator application server is not required.
+Content Navigator ships a Content Security Policy with `frame-src 'self' https:`. The browser therefore embeds the
+viewer only when its URL is **HTTPS** or on the **same origin** as Content Navigator (same scheme, host and port,
+e.g. the viewer deployed on the Content Navigator application server). An `http://` URL on any other origin is
+blocked by the browser. The plugin accepts `http://` and `https://` URLs; it cannot check the origin rule itself.
 
 If the viewer needs its own session cookie inside the iframe and Content Navigator itself runs on HTTP or on another
 site, set the cookie to `SameSite=None; Secure` (Spring Boot: `server.servlet.session.cookie.same-site: none`).
@@ -47,7 +48,7 @@ site, set the cookie to `SameSite=None; Secure` (Spring Boot: `server.servlet.se
 
 | Setting | With P8 annotations | Display only |
 |---|---|---|
-| jadice web viewer URL | required, `https://` | required, `https://` |
+| jadice web viewer URL | required, `https://` (or `http://` on the Content Navigator origin) | required, `https://` (or `http://` on the Content Navigator origin) |
 | Load and save P8 annotations via jadice | on | off |
 | Token secret (at least 32 characters) | required | not used |
 | Token lifetime (minutes) | optional, default 480 | not used |

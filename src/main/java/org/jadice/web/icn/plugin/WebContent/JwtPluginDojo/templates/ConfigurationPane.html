@@ -5,13 +5,13 @@
 				for="${id}_viewerUrl"><i>jadice web viewer</i> URL:</label>&nbsp;
 				<div data-dojo-type="ecm.widget.HoverHelp"
 					data-dojo-attach-point="viewerUrlHoverHelp"
-					message="HTTPS URL of the jadice web viewer (or its load balancer), reachable from the users' browsers and, without P8 annotations, from the Content Navigator server. HTTPS is mandatory: Content Navigator's Content Security Policy only allows HTTPS viewers in the plugin's iframe. Example: https://viewer.example.com"></div>
+					message="Absolute URL of the jadice web viewer (or its load balancer), reachable from the users' browsers and, without P8 annotations, from the Content Navigator server. Content Navigator's Content Security Policy allows the viewer in the plugin's iframe only over HTTPS or on the same origin as Content Navigator (same scheme, host and port); use http:// only for a viewer deployed on that origin. Example: https://viewer.example.com"></div>
 			</td>
 			<td class="propertyRowValue">
 				<div id="${id}_viewerUrl" data-dojo-attach-point="viewerUrl"
 					data-dojo-attach-event="onKeyUp: _onFieldChange"
 					data-dojo-type="ecm.widget.ValidationTextBox" required="true"
-					regExp="^[Hh][Tt][Tt][Pp][Ss]://.+" invalidMessage="The URL must start with https://"
+					regExp="^[Hh][Tt][Tt][Pp][Ss]?://.+" invalidMessage="The URL must start with http:// or https://"
 					trim="true" propercase="false"></div>
 			</td>
 		</tr>
