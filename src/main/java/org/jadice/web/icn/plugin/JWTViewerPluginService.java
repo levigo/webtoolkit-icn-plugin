@@ -213,7 +213,7 @@ public class JWTViewerPluginService extends PluginService {
                 long expiresAt = System.currentTimeMillis() / 1000L + config.getTokenTtlMinutes() * 60L;
                 String token = IcnToken.create(config.getTokenSecret(), ids[0], ids[1], writable, expiresAt,
                         userIdOf(callbacks, request));
-                this.sendViewer(request, response, viewerUrl, token, true);
+                this.sendViewer(request, response, viewerUrl, token, true, config.getTheme());
             } catch (RuntimeException e) {
                 Logger.logError(this, "execute", request, "Token mode failed", e);
                 this.sendError(request, response, "jadice web viewer could not be opened: " + describe(e));
@@ -304,7 +304,7 @@ public class JWTViewerPluginService extends PluginService {
             }
         }
         // Display the JWT-viewer in the iframe
-        this.sendViewer(request, response, viewerUrl, docGeneratedId, false);
+        this.sendViewer(request, response, viewerUrl, docGeneratedId, false, config.getTheme());
     }
 
     /**
@@ -318,16 +318,17 @@ public class JWTViewerPluginService extends PluginService {
      * @param tokenMode      {@code true} for a signed token: the viewer loads {@code icn://} (reads/writes P8
      *                       annotations, needs the ICN integration on the server), otherwise plain
      *                       {@code upload://} (display only).
+     * @param theme          The viewer theme from the plugin configuration ({@link PluginConfig#getTheme()}).
      */
     private void sendViewer(HttpServletRequest request, HttpServletResponse response, String jwtEndpointUrl,
-                            String uploadId, boolean tokenMode) {
+                            String uploadId, boolean tokenMode, String theme) {
         try {
             JSONObject source = new JSONObject();
             source.put("uri", (tokenMode ? "icn://" : "upload://") + uploadId);
             if (wantsJson(request)) {
                 // called by the plugin's own viewer widget (JwtPluginDojo.JWTViewerPlugin), which puts the URL
                 // into an iframe it owns; no same-origin requirement on the ICN side
-                String url = jwtEndpointUrl + "?connection=longpoll&theme=icn&u=" + URLEncoder.encode(source.serialize(), "UTF-8");
+                String url = jwtEndpointUrl + "?connection=longpoll&theme=" + theme + "&u=" + URLEncoder.encode(source.serialize(), "UTF-8");
                 JSONObject json = new JSONObject();
                 json.put("url", url);
                 writeJson(response, json);
@@ -339,7 +340,7 @@ public class JWTViewerPluginService extends PluginService {
             stringBuilder.append("<p>Loading jadice web viewer...</p>");
             stringBuilder.append("<script>location.href = '");
             stringBuilder.append(jwtEndpointUrl);
-            stringBuilder.append("?connection=longpoll&theme=icn&u=");
+            stringBuilder.append("?connection=longpoll&theme=").append(theme).append("&u=");
             stringBuilder.append(URLEncoder.encode(source.serialize(), "UTF-8"));
             stringBuilder.append("';</script>");
             stringBuilder.append("</body></html>");

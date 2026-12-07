@@ -42,6 +42,19 @@ class PluginConfigTest {
     }
 
     @Test
+    void themeDefaultsToModernAndOnlyKnownThemesAreAccepted() {
+        Map<String, Object> map = tokenConfig();
+        assertEquals("icn", PluginConfig.of(map).getTheme());
+
+        map.put("theme", "icn-classic");
+        assertEquals("icn-classic", PluginConfig.of(map).getTheme());
+
+        // the value goes into the viewer URL: anything else must not get through
+        map.put("theme", "icn&u=x");
+        assertEquals("icn", PluginConfig.of(map).getTheme());
+    }
+
+    @Test
     void uploadConfigurationIsValidAndNeverUsesTokens() {
         PluginConfig config = PluginConfig.of(uploadConfig());
 

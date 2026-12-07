@@ -1,9 +1,10 @@
 define(["dojo/_base/declare", "dojo/dom-style", "dijit/_TemplatedMixin",
         "dijit/_WidgetsInTemplateMixin",
         "dijit/form/CheckBox",
+        "dijit/form/Select",
         "ecm/widget/admin/PluginConfigurationPane",
         "dojo/text!./templates/ConfigurationPane.html"],
-    function (declare, domStyle, _TemplatedMixin, _WidgetsInTemplateMixin, CheckBox,
+    function (declare, domStyle, _TemplatedMixin, _WidgetsInTemplateMixin, CheckBox, Select,
               PluginConfigurationPane, template) {
 
         return declare("JwtPluginDojo.ConfigurationPane", [
@@ -21,6 +22,8 @@ define(["dojo/_base/declare", "dojo/dom-style", "dijit/_TemplatedMixin",
                         this.p8AnnotationsEnabled.set("checked", jsonConfig.p8AnnotationsEnabled === true);
                         this.tokenSecret.set("value", jsonConfig.tokenSecret || "");
                         this.tokenTtlMinutes.set("value", jsonConfig.tokenTtlMinutes || "480");
+                        // configurations saved before the setting existed have no theme: modern
+                        this.theme.set("value", jsonConfig.theme === "icn-classic" ? "icn-classic" : "icn");
                     } else {
                         this.tokenTtlMinutes.set("value", "480");
                     }
@@ -48,7 +51,8 @@ define(["dojo/_base/declare", "dojo/dom-style", "dijit/_TemplatedMixin",
                         "icnServerURI": this.icnServerURI.get("value"),
                         "p8AnnotationsEnabled": this.p8AnnotationsEnabled.get("checked") === true,
                         "tokenSecret": this.tokenSecret.get("value"),
-                        "tokenTtlMinutes": this.tokenTtlMinutes.get("value")
+                        "tokenTtlMinutes": this.tokenTtlMinutes.get("value"),
+                        "theme": this.theme.get("value")
                     };
                     this.configurationString = JSON.stringify(configJson);
                     this.onSaveNeeded(true);

@@ -20,19 +20,26 @@ final class PluginConfig {
     static final long DEFAULT_TOKEN_TTL_MINUTES = 480L;
     static final int MIN_SECRET_LENGTH = 32;
 
+    /** Viewer theme for Content Navigator 3.x (Carbon look); the default. */
+    static final String THEME_MODERN = "icn";
+    /** Viewer theme for the older Content Navigator look, with a compact toolbar. */
+    static final String THEME_CLASSIC = "icn-classic";
+
     private final String viewerUrl;
     private final String icnServerUrl;
     private final boolean p8AnnotationsEnabled;
     private final String tokenSecret;
     private final long tokenTtlMinutes;
+    private final String theme;
 
     private PluginConfig(String viewerUrl, String icnServerUrl, boolean p8AnnotationsEnabled, String tokenSecret,
-                         long tokenTtlMinutes) {
+                         long tokenTtlMinutes, String theme) {
         this.viewerUrl = viewerUrl;
         this.icnServerUrl = icnServerUrl;
         this.p8AnnotationsEnabled = p8AnnotationsEnabled;
         this.tokenSecret = tokenSecret;
         this.tokenTtlMinutes = tokenTtlMinutes;
+        this.theme = theme;
     }
 
     /**
@@ -41,7 +48,7 @@ final class PluginConfig {
     static PluginConfig of(Map<?, ?> json) {
         return new PluginConfig(trimmed(json.get("viewerUrl")), trimmed(json.get("icnServerURI")),
                 Boolean.TRUE.equals(json.get("p8AnnotationsEnabled")), trimmed(json.get("tokenSecret")),
-                parseTtl(json.get("tokenTtlMinutes")));
+                parseTtl(json.get("tokenTtlMinutes")), parseTheme(json.get("theme")));
     }
 
     /** @return {@code null} when the configuration is usable, otherwise the message to show */
@@ -92,12 +99,28 @@ final class PluginConfig {
         return tokenTtlMinutes;
     }
 
+    /**
+     * @return the value of the viewer's {@code theme} URL parameter: {@link #THEME_MODERN} or
+     *         {@link #THEME_CLASSIC}, never anything else
+     */
+    String getTheme() {
+        return theme;
+    }
+
     private static String trimmed(Object value) {
         if (value == null) {
             return null;
         }
         String s = String.valueOf(value).trim();
         return s.isEmpty() ? null : s;
+    }
+
+    /**
+     * Only the two known themes are accepted, because the value goes into the viewer URL; a missing or unknown
+     * value (configurations saved before the setting existed) means the modern theme.
+     */
+    private static String parseTheme(Object configured) {
+        return THEME_CLASSIC.equals(trimmed(configured)) ? THEME_CLASSIC : THEME_MODERN;
     }
 
     private static long parseTtl(Object configured) {

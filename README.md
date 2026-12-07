@@ -84,8 +84,10 @@ the viewer request must reach the same instance.
 
 The plugin registers its own viewer widget (`JwtPluginDojo.JWTViewerPlugin`, a `DocViewer` subclass). When a
 document is opened, the widget calls the plugin service `jwtViewerPluginService` with `format=json`, receives
-the viewer URL and sets it as the source of an iframe it owns. The URL carries `connection=longpoll`, `theme=icn`
-(the viewer's Content Navigator theme) and the document source as `u={"uri":...}`. Errors from the service
+the viewer URL and sets it as the source of an iframe it owns. The URL carries `connection=longpoll`, the viewer theme and the document source as `u={"uri":...}`.
+The theme comes from the plugin setting *Viewer theme*: `theme=icn` (Modern, Content Navigator 3.x / Carbon, the
+default) or `theme=icn-classic` (Classic, older Content Navigator look with a compact toolbar; needs a viewer
+version that ships this theme, older viewers fall back to their default theme). Errors from the service
 (invalid configuration, missing access, viewer not reachable) are shown inside the viewer area.
 
 ## Integration
