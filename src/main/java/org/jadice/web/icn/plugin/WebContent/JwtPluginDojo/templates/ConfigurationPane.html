@@ -72,6 +72,22 @@
 			</td>
 		</tr>
 		<tr>
+			<td class="propertyRowLabel"><label
+					for="${id}_theme">Viewer theme:</label>&nbsp;
+				<div data-dojo-type="ecm.widget.HoverHelp"
+					 data-dojo-attach-point="themeHoverHelp"
+					 message="Look of the viewer inside Content Navigator. Modern: matches Content Navigator 3.x (Carbon design). Classic: matches the older Content Navigator look and uses a compact toolbar with smaller icons. Classic needs a jadice web viewer version that provides the icn-classic theme; older viewers fall back to their default theme."></div>
+			</td>
+			<td class="propertyRowValue">
+				<select id="${id}_theme" data-dojo-attach-point="theme"
+					 data-dojo-attach-event="onChange: _onFieldChange"
+					 data-dojo-type="dijit.form.Select">
+					<option value="icn" selected="selected">Modern</option>
+					<option value="icn-classic">Classic (compact toolbar)</option>
+				</select>
+			</td>
+		</tr>
+		<tr>
 			<td class="propertyRowLabel" colspan="2">
 				<p>Annotations are only available for <strong>P8</strong> repositories and only with the token mode. The
 					P8 connection (URI, user, password) is configured on the jadice web viewer server
