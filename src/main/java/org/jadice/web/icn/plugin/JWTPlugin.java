@@ -86,7 +86,7 @@ public class JWTPlugin extends Plugin {
      */
     @Override
     public String getVersion() {
-        return "1.0.0";
+        return "1.3.1";
     }
 
     /**
