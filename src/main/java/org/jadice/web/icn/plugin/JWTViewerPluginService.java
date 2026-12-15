@@ -43,6 +43,69 @@ public class JWTViewerPluginService extends PluginService {
     /** Upload endpoint of the jadice web toolkit addon-upload module (relative to the configured viewer URL). */
     private final static String JWT_UPLOAD_PATH = "upload";
 
+    /** Request attribute holding the {@link Timings} of the current invocation. */
+    private final static String TIMINGS_ATTRIBUTE = JWTViewerPluginService.class.getName() + ".timings";
+
+    /**
+     * Durations of the steps of one invocation, sent as {@code Server-Timing} response header (visible in the
+     * browser's network tab, "Timing") and written to the Content Navigator log. Holds step names and
+     * milliseconds only, no document or user data.
+     */
+    static final class Timings {
+        private final StringBuilder steps = new StringBuilder();
+        private final long start = System.nanoTime();
+        private long last = start;
+
+        /**
+         * Records the time since the previous step (or the start) under the given name.
+         *
+         * @return the duration of the step in milliseconds
+         */
+        long step(String name) {
+            long now = System.nanoTime();
+            long millis = (now - last) / 1000000L;
+            if (steps.length() > 0) {
+                steps.append(", ");
+            }
+            steps.append(name).append(";dur=").append(millis);
+            last = now;
+            return millis;
+        }
+
+        /** @return milliseconds since the invocation started */
+        long elapsed() {
+            return (System.nanoTime() - start) / 1000000L;
+        }
+
+        /** @return the {@code Server-Timing} header value: every step plus the total inside the service */
+        String header() {
+            String total = "total;dur=" + (System.nanoTime() - start) / 1000000L;
+            return steps.length() > 0 ? steps + ", " + total : total;
+        }
+    }
+
+    // TEMPORARY (performance analysis at the customer): every step is logged at info level as soon as it is
+    // done, so a hanging step shows up in the log by its missing line. Remove or lower to debug afterwards.
+    private void step(HttpServletRequest request, String name) {
+        Object timings = request.getAttribute(TIMINGS_ATTRIBUTE);
+        if (timings instanceof Timings) {
+            Timings t = (Timings) timings;
+            long millis = t.step(name);
+            Logger.logInfo(this, "execute", request, "[JWT-PERF] step '" + name + "' took " + millis + " ms ("
+                    + t.elapsed() + " ms since start, thread " + Thread.currentThread().getName() + ")");
+        }
+    }
+
+    /** Sets the {@code Server-Timing} header and logs it; called right before the response body is written. */
+    private void reportTimings(HttpServletRequest request, HttpServletResponse response) {
+        Object timings = request.getAttribute(TIMINGS_ATTRIBUTE);
+        if (timings instanceof Timings) {
+            String header = ((Timings) timings).header();
+            response.setHeader("Server-Timing", header);
+            Logger.logInfo(this, "execute", request, "[JWT-PERF] done, timings (ms): " + header);
+        }
+    }
+
     /**
      * ICN item ids look like {@code <className>,{objectStoreGuid},{documentGuid}}; the class name is
      * {@code Document} for the base class and the custom class name otherwise.
@@ -85,7 +148,7 @@ public class JWTViewerPluginService extends PluginService {
                 return userId;
             }
         } catch (RuntimeException e) {
-            Logger.logDebug(this, "execute", request, "callbacks.getUserId() not available: " + e);
+            Logger.logInfo(this, "execute", request, "[JWT-PERF] callbacks.getUserId() not available: " + e);
         }
         try {
             String remoteUser = request.getRemoteUser();
@@ -149,6 +212,11 @@ public class JWTViewerPluginService extends PluginService {
      */
     @Override
     public void execute(PluginServiceCallbacks callbacks, HttpServletRequest request, HttpServletResponse response) {
+        request.setAttribute(TIMINGS_ATTRIBUTE, new Timings());
+        // TEMPORARY: info-level trace for the performance analysis. No user id and no token is logged.
+        Logger.logInfo(this, "execute", request, "[JWT-PERF] start: docId=" + request.getParameter("docId")
+                + ", serverType=" + request.getParameter("serverType") + ", format=" + request.getParameter("format")
+                + ", thread " + Thread.currentThread().getName());
         try {
             doExecute(callbacks, request, response);
         } catch (RuntimeException e) {
@@ -166,6 +234,7 @@ public class JWTViewerPluginService extends PluginService {
             this.sendError(request, response, "Couldn't load the configuration.");
             return;
         }
+        step(request, "config");
         String invalid = config.validate();
         if (invalid != null) {
             Logger.logError(this, "execute", request, "Plugin configuration invalid: " + invalid);
@@ -175,6 +244,8 @@ public class JWTViewerPluginService extends PluginService {
         String viewerUrl = config.getViewerUrl();
         String serverType = request.getParameter("serverType");
         boolean tokenMode = config.usesToken(serverType);
+        Logger.logInfo(this, "execute", request, "[JWT-PERF] mode: " + (tokenMode ? "token (icn://)" : "upload")
+                + ", p8AnnotationsEnabled=" + config.isP8AnnotationsEnabled());
         if (config.isP8AnnotationsEnabled() && !tokenMode) {
             Logger.logDebug(this, "execute", request, "P8 annotations are enabled but the repository type is '"
                     + serverType + "'; opening the document without annotations via upload");
@@ -196,6 +267,8 @@ public class JWTViewerPluginService extends PluginService {
                     this.sendError(request, response, "Unexpected P8 document id");
                     return;
                 }
+                Logger.logInfo(this, "execute", request, "[JWT-PERF] calling getP8Document: repositoryId="
+                        + repositoryId + ", vsId=" + vsId);
                 com.filenet.api.core.Document fetched;
                 try {
                     fetched = callbacks.getP8Document(repositoryId, rawDocId, vsId == null ? "" : vsId, "");
@@ -203,6 +276,7 @@ public class JWTViewerPluginService extends PluginService {
                     Logger.logError(this, "execute", request, "Access check for the P8 document failed", e);
                     fetched = null;
                 }
+                step(request, "p8fetch");
                 if (fetched == null) {
                     this.sendError(request, response, "Not authorized to open this document");
                     return;
@@ -210,9 +284,14 @@ public class JWTViewerPluginService extends PluginService {
                 boolean icnEdit = "true".equals(request.getParameter("viewAnnotations"))
                         && "true".equals(request.getParameter("editAnnotations"));
                 boolean writable = icnEdit && mayAnnotate(fetched, request);
+                step(request, "access");
+                Logger.logInfo(this, "execute", request, "[JWT-PERF] access: icnEdit=" + icnEdit + ", writable="
+                        + writable);
                 long expiresAt = System.currentTimeMillis() / 1000L + config.getTokenTtlMinutes() * 60L;
-                String token = IcnToken.create(config.getTokenSecret(), ids[0], ids[1], writable, expiresAt,
-                        userIdOf(callbacks, request));
+                String userId = userIdOf(callbacks, request);
+                step(request, "user");
+                String token = IcnToken.create(config.getTokenSecret(), ids[0], ids[1], writable, expiresAt, userId);
+                step(request, "token");
                 this.sendViewer(request, response, viewerUrl, token, true, config.getTheme());
             } catch (RuntimeException e) {
                 Logger.logError(this, "execute", request, "Token mode failed", e);
@@ -277,10 +356,12 @@ public class JWTViewerPluginService extends PluginService {
             docConnection = (HttpURLConnection) docUrl.openConnection();
             docConnection.setRequestProperty("COOKIE", cookieProperty.toString());
             docStream = docConnection.getInputStream();
+            step(request, "icnDownloadOpen");
             try {
                 // Send it to the viewer (addon-upload, multipart). Nothing but the bytes travels.
                 String url = viewerUrl + (viewerUrl.endsWith("/") ? "" : "/") + JWT_UPLOAD_PATH;
                 docGeneratedId = sendMultipartPost(url, docStream, contentType, request);
+                step(request, "transferUpload");
                 assert !docGeneratedId.isEmpty();
                 Logger.logDebug(this, "execute", request,
                         "Got the following ID from jadice: " + docGeneratedId);
@@ -322,6 +403,7 @@ public class JWTViewerPluginService extends PluginService {
      */
     private void sendViewer(HttpServletRequest request, HttpServletResponse response, String jwtEndpointUrl,
                             String uploadId, boolean tokenMode, String theme) {
+        reportTimings(request, response);
         try {
             JSONObject source = new JSONObject();
             source.put("uri", (tokenMode ? "icn://" : "upload://") + uploadId);
@@ -366,6 +448,7 @@ public class JWTViewerPluginService extends PluginService {
      * @param errorMessage The error message to display.
      */
     private void sendError(HttpServletRequest request, HttpServletResponse response, String errorMessage) {
+        reportTimings(request, response);
         try {
             if (wantsJson(request)) {
                 JSONObject json = new JSONObject();
